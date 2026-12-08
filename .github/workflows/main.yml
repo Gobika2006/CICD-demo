@@ -1,5 +1,5 @@
 
-name: Deploy Static Website to AWS S3
+name: Deploy Frontend to AWS S3
 
 on:
   push:
@@ -10,22 +10,37 @@ on:
 
 jobs:
   deploy:
-    name: Deploy Frontend
+    name: Build and Deploy
     runs-on: ubuntu-latest
 
     steps:
-      # Step 1: Checkout GitHub repository
-      - name: Checkout Repository
+      # Step 1: Checkout repository
+      - name: Checkout Code
         uses: actions/checkout@v4
 
       # Step 2: Verify frontend files
-      - name: Verify Frontend Files
+      - name: Check Frontend Files
         run: |
           echo "Checking frontend files..."
-          test -f index.html
-          echo "index.html found successfully!"
 
-      # Step 3: Configure AWS Credentials
+          test -f index.htm || {
+            echo "ERROR: index.htm not found"
+            exit 1
+          }
+
+          test -f style.css || {
+            echo "ERROR: style.css not found"
+            exit 1
+          }
+
+          test -f script.js || {
+            echo "ERROR: script.js not found"
+            exit 1
+          }
+
+          echo "All frontend files found successfully!"
+
+      # Step 3: Configure AWS credentials
       - name: Configure AWS Credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
@@ -33,17 +48,20 @@ jobs:
           aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
           aws-region: eu-north-1
 
-      # Step 4: Verify AWS Identity
-      - name: Verify AWS Identity
-        run: aws sts get-caller-identity
-
-      # Step 5: Deploy website to S3
-      - name: Deploy to AWS S3
+      # Step 4: Deploy files to S3
+      - name: Deploy to S3
         run: |
-          aws s3 sync . s3://democicdbhu/ --delete \
-            --exclude ".git/*" \
-            --exclude ".github/*"
+          echo "Deploying frontend to S3..."
 
-      # Step 6: Deployment confirmation
-      - name: Deployment Completed
-        run: echo "Website deployed successfully to AWS S3!"
+          aws s3 cp index.htm s3://democicdbhu/index.html
+          aws s3 cp style.css s3://democicdbhu/style.css
+          aws s3 cp script.js s3://democicdbhu/script.js
+
+          echo "Deployment completed successfully!"
+
+      # Step 5: Verify deployment
+      - name: Verify S3 Deployment
+        run: |
+          aws s3 ls s3://democicdbhu/
+
+          echo "S3 deployment verified!"
